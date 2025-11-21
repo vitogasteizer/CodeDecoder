@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Decodificador Digital para Padres / მშობლების ციფრული ლექსიკონი</title>
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@100..900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300..700&display=swap');
+        
+        body {
+            font-family: 'Inter', 'Noto Sans Georgian', sans-serif;
+            background-color: #f0f9ff;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Translations / თარგმანები ---
+        const uiText = {
+            es: {
+                title: "Decodificador de Seguridad",
+                subtitle: "Herramienta para padres",
+                searchPlaceholder: "Ej: MOS, 99, 53X...",
+                searchTab: "Buscar",
+                dictTab: "Diccionario",
+                notFound: "Código no encontrado.",
+                notFoundDesc: "Intenta con otra combinación o revisa el diccionario completo.",
+                startTyping: "Escribe un código para ver el resultado...",
+                catDangerous: "Peligroso / Alerta",
+                catWarning: "Advertencia / Oculto",
+                catInnocent: "Inofensivo / Slang",
+                catDrugs: "Drogas / Grooming",
+                footer: "Esta aplicación es educativa. Hable siempre con sus hijos sobre la seguridad en internet.",
+                guideTitle: "Guía: Controles Parentales",
+                guideDesc: "Aprenda a bloquear contenido y proteger dispositivos."
+            },
+            ka: {
+                title: "უსაფრთხოების დეკოდერი",
+                subtitle: "ხელსაწყო მშობლებისთვის",
+                searchPlaceholder: "მაგ: MOS, 99, 53X...",
+                searchTab: "ძიება",
+                dictTab: "ლექსიკონი",
+                notFound: "კოდი ვერ მოიძებნა.",
+                notFoundDesc: "სცადეთ სხვა კომბინაცია ან გადადით სრულ ლექსიკონზე.",
+                startTyping: "შედეგის სანახავად დაიწყეთ წერა...",
+                catDangerous: "საშიში / ყურადღება!",
+                catWarning: "საეჭვო / დამალული",
+                catInnocent: "უწყინარი / სლენგი",
+                catDrugs: "ნარკოტიკები / გრუმინგი",
+                footer: "აპლიკაცია საგანმანათლებლოა. მუდმივად ესაუბრეთ შვილებს ინტერნეტ უსაფრთხოებაზე.",
+                guideTitle: "ინსტრუქცია: მშობლის კონტროლი",
+                guideDesc: "ისწავლეთ კონტენტის დაბლოკვა და მოწყობილობის დაცვა."
+            }
+        };
+
+        // --- Database / მონაცემთა ბაზა ---
+        const codesData = [
+            // --- Dangerous / Peligrosos ---
+            { code: "53X", category: "dangerous", 
+              meaning: { es: "Sexo", ka: "სექსი" }, 
+              desc: { es: "Deletreo de 'Sex' con números.", ka: "სიტყვა Sex-ის დაწერა ციფრებით." } },
+            { code: "KMS", category: "dangerous", 
+              meaning: { es: "Suicidarme (Kill Myself)", ka: "თავს მოვიკლავ" }, 
+              desc: { es: "Expresa pensamientos suicidas, disgusto o tristeza profunda.", ka: "გამოხატავს სუიციდურ აზრებს ან მძიმე დეპრესიას." } },
+            { code: "LH6", category: "dangerous", 
+              meaning: { es: "Tengamos sexo (Let's Have Sex)", ka: "გვქონდეს სექსი" }, 
+              desc: { es: "Propuesta sexual.", ka: "სექსუალური ხასიათის შეთავაზება." } },
+            { code: "CU46", category: "dangerous", 
+              meaning: { es: "Encuentro sexual / Desnúdate", ka: "სექს-შეხვედრა / გაშიშვლდი" }, 
+              desc: { es: "See You For Sex / Cam Use For Sex (Pedir contenido íntimo).", ka: "ნიშნავს 'See You For Sex' ან მოწოდებას კამერასთან გაშიშვლებისკენ." } },
+            { code: "LMIRL", category: "dangerous", 
+              meaning: { es: "Conozcámonos en persona", ka: "შევხვდეთ რეალურ ცხოვრებაში" }, 
+              desc: { es: "Let's Meet In Real Life (Peligro de cita con desconocidos).", ka: "უცნობთან შეხვედრის სურვილი." } },
+            { code: "99", category: "dangerous", 
+              meaning: { es: "Mis padres se han ido", ka: "მშობლები წავიდნენ" }, 
+              desc: { es: "Indica casa sola.", ka: "ნიშნავს, რომ სახლში მარტოა." } },
+            { code: "1423", category: "dangerous", 
+              meaning: { es: "Me quiero morir", ka: "სიკვდილი მინდა" }, 
+              desc: { es: "Declaración de deseo de muerte.", ka: "სუიციდური განწყობის გამოხატვა." } },
+            { code: "GNOC", category: "dangerous", 
+              meaning: { es: "Desnúdate en cámara (Get Naked On Cam)", ka: "გაშიშვლდი კამერასთან" }, 
+              desc: { es: "Acoso sexual online.", ka: "ონლაინ სექსუალური ძალადობის ნიშანი." } },
+
+            // --- Grooming & Drugs / Drogas y Depredadores ---
+            { code: "Pizza de queso (CP)", category: "drugs", 
+              meaning: { es: "Pornografía Infantil", ka: "ბავშვთა პორნოგრაფია" }, 
+              desc: { es: "Cheese Pizza (Initiales C.P.). Usado por pedófilos.", ka: "კოდური სიტყვა (ინიციალები C.P.) პედოფილებისთვის." } },
+            { code: "Tocar el techo", category: "drugs", 
+              meaning: { es: "Mostrar cuerpo / Desnudarse", ka: "სხეულის ჩვენება / გაშიშვლება" }, 
+              desc: { es: "Petición a menores para que levanten los brazos (y se vea la ropa interior/cuerpo).", ka: "ბავშვებისთვის მიმართვა, აწიონ ხელები (რათა გამოჩნდეს სხეული/საცვალი)." } },
+            { code: "Nip Nops", category: "drugs", 
+              meaning: { es: "Pezones", ka: "დვრილები" }, 
+              desc: { es: "Referencia a partes íntimas.", ka: "სხეულის ინტიმური ნაწილები." } },
+            { code: "Youtube Azul / Naranja", category: "drugs", 
+              meaning: { es: "Contenido erótico/porno", ka: "ეროტიკული კონტენტი" }, 
+              desc: { es: "Términos para buscar contenido sexual camuflado.", ka: "სექსუალური მასალების მოძიების კოდი." } },
+            { code: "Pasta", category: "dangerous", 
+              meaning: { es: "Suicidio", ka: "სუიციდი" }, 
+              desc: { es: "Código para mencionar el suicidio.", ka: "თვითმკვლელობის კოდური სახელი." } },
+             { code: "❄️ / ⛄ (Emojis)", category: "drugs", 
+              meaning: { es: "Cocaína", ka: "კოკაინი" }, 
+              desc: { es: "Emoticonos de nieve/muñeco de nieve para ofrecer cocaína.", ka: "ფიფქის/თოვლის კაცის ემოჯი ნარკოტიკის აღსანიშნავად." } },
+             { code: "🤎 / 🐉 (Emojis)", category: "drugs", 
+              meaning: { es: "Heroína", ka: "ჰეროინი" }, 
+              desc: { es: "Corazón marrón o dragón.", ka: "ყავისფერი გული ან დრაკონი." } },
+             { code: "💎 / 🔮 (Emojis)", category: "drugs", 
+              meaning: { es: "Metanfetamina", ka: "მეტამფეტამინი" }, 
+              desc: { es: "Diamante o bola de cristal.", ka: "ბრილიანტი ან მაგიური ბურთი." } },
+             { code: "🍄 (Emoji)", category: "drugs", 
+              meaning: { es: "Setas alucinógenas", ka: "ჰალუცინოგენური სოკო" }, 
+              desc: { es: "Hongo/Seta.", ka: "სოკოს ემოჯი." } },
+             { code: "🍃 / 🥦 (Emojis)", category: "drugs", 
+              meaning: { es: "Marihuana", ka: "მარიხუანა" }, 
+              desc: { es: "Hoja, arce o brócoli.", ka: "ფოთოლი, ნეკერჩხალი ან ბროკოლი." } },
+            
+            // --- Warning / Advertencias ---
+            { code: "MOS", category: "warning", 
+              meaning: { es: "Madre mirando (Mom Over Shoulder)", ka: "დედა მიყურებს" }, 
+              desc: { es: "Mi madre está detrás/al lado.", ka: "ანიშნებს, რომ დედა ეკრანს ხედავს." } },
+            { code: "DOS", category: "warning", 
+              meaning: { es: "Padre mirando (Dad Over Shoulder)", ka: "მამა მიყურებს" }, 
+              desc: { es: "Mi padre está mirando.", ka: "ანიშნებს, რომ მამა ეკრანს ხედავს." } },
+            { code: "POS", category: "warning", 
+              meaning: { es: "Padres mirando", ka: "მშობლები მიყურებენ" }, 
+              desc: { es: "Alerta de padres cerca.", ka: "ზოგადი გაფრთხილება მშობლებზე." } },
+            { code: "CD9", category: "warning", 
+              meaning: { es: "Adultos alrededor (Code 9)", ka: "უფროსები არიან ირგვლივ" }, 
+              desc: { es: "No puedo hablar libremente.", ka: "საუბრის შეწყვეტის ნიშანი." } },
+            { code: "505", category: "warning", 
+              meaning: { es: "SOS (Ayuda)", ka: "SOS (დახმარება)" }, 
+              desc: { es: "Imita la palabra SOS con números.", ka: "შველის თხოვნა (ვიზუალურად ჰგავს SOS-ს)." } },
+            { code: "909", category: "warning", 
+              meaning: { es: "No puedo comer", ka: "ვერ ვჭამ" }, 
+              desc: { es: "Posible trastorno alimenticio.", ka: "ხშირად გამოიყენება კვებითი აშლილობისას." } },
+            { code: "273", category: "warning", 
+              meaning: { es: "No puedo seguir más", ka: "ვეღარ ვაგრძელებ" }, 
+              desc: { es: "Desesperación.", ka: "სასოწარკვეთილების გამოხატვა." } },
+            { code: "171", category: "warning", 
+              meaning: { es: "Mis amigos me usan", ka: "მეგობრები მიყენებენ" }, 
+              desc: { es: "Sentirse utilizado.", ka: "ღალატის/გამოყენების შეგრძნება." } },
+            { code: "363", category: "warning", 
+              meaning: { es: "Mis amigos son falsos", ka: "ჩემი მეგობრები ყალბები არიან" }, 
+              desc: { es: "Desconfianza en el círculo social.", ka: "უნდობლობა მეგობრების მიმართ." } },
+            { code: "770", category: "warning", 
+              meaning: { es: "Necesito hablar con alguien", ka: "საუბარი მჭირდება" }, 
+              desc: { es: "Grito de ayuda emocional.", ka: "ემოციური მხარდაჭერის თხოვნა." } },
+            { code: "297", category: "warning", 
+              meaning: { es: "Finjo una sonrisa", ka: "თავს ვაჩვენებ რომ ვიღიმი" }, 
+              desc: { es: "Ocultar la tristeza.", ka: "სევდის დამალვა." } },
+            { code: "028", category: "warning", 
+              meaning: { es: "La gente me está matando", ka: "ხალხი 'მკლავს' (მენტალურად)" }, 
+              desc: { es: "Presión social extrema / Bullying.", ka: "ბულინგი ან სოციალური წნეხი." } },
+            { code: "988", category: "warning", 
+              meaning: { es: "No estoy bien", ka: "არ ვარ კარგად" }, 
+              desc: { es: "Malestar general o psicológico.", ka: "ფსიქოლოგიური დისკომფორტი." } },
+            { code: "29", category: "warning", 
+              meaning: { es: "Apestas", ka: "საზიზღარი ხარ / ყარხარ" }, 
+              desc: { es: "Insulto.", ka: "შეურაცხყოფა." } },
+            { code: "11:11", category: "warning", 
+              meaning: { es: "Pide un deseo / No estoy bien", ka: "ჩაიფიქრე სურვილი / არ ვარ კარგად" }, 
+              desc: { es: "Puede ser superstición o señal de tristeza.", ka: "შეიძლება იყოს უბრალო სურვილი ან დეპრესიის ნიშანი." } },
+
+            // --- Innocent / Inofensivos ---
+            { code: "143", category: "innocent", 
+              meaning: { es: "Te amo (I Love You)", ka: "მიყვარხარ" }, 
+              desc: { es: "Conteo de letras: I(1) Love(4) You(3).", ka: "ასოების რაოდენობა სიტყვებში." } },
+            { code: "4EAE", category: "innocent", 
+              meaning: { es: "Para siempre (For Ever And Ever)", ka: "სამუდამოდ" }, 
+              desc: { es: "Amistad o amor.", ka: "მეგობრობა ან სიყვარული." } },
+            { code: "BRB", category: "innocent", 
+              meaning: { es: "Vuelvo ahora (Be Right Back)", ka: "ახლავე მოვალ" }, 
+              desc: { es: "Pausa en el chat.", ka: "დროებით გასვლა ჩათიდან." } },
+            { code: "7642", category: "innocent", 
+              meaning: { es: "Hola (Saludo cariñoso)", ka: "გამარჯობა (თბილად)" }, 
+              desc: { es: "Forma de saludar.", ka: "მისალმების ფორმა." } },
+            { code: "124", category: "innocent", 
+              meaning: { es: "Te echo de menos", ka: "მენატრები" }, 
+              desc: { es: "I(1) miss(4) you(3) - a veces usado como 143.", ka: "მენატრები (სიტყვების კოდირება)." } },
+            { code: "1543", category: "innocent", 
+              meaning: { es: "Te sigo echando de menos", ka: "ისევ მენატრები" }, 
+              desc: { es: "I(1) Still(5) Love/Miss(4) You(3).", ka: "ისევ მენატრები/მიყვარხარ." } },
+            { code: "CTN", category: "innocent", 
+              meaning: { es: "No puedo hablar (Can't Talk Now)", ka: "ვერ ვლაპარაკობ" }, 
+              desc: { es: "Ocupado.", ka: "დაკავებულია." } },
+            { code: "ICYMI", category: "innocent", 
+              meaning: { es: "Por si te lo perdiste", ka: "თუ გამოგრჩა" }, 
+              desc: { es: "In Case You Missed It.", ka: "თუ ეს ინფორმაცია გამოგრჩა." } },
+            { code: "NAGI", category: "innocent", 
+              meaning: { es: "No es buena idea", ka: "არაა კარგი იდეა" }, 
+              desc: { es: "Not A Good Idea.", ka: "უარყოფა/გაფრთხილება." } },
+            { code: "NP", category: "innocent", 
+              meaning: { es: "No hay problema", ka: "არაა პრობლემა" }, 
+              desc: { es: "No Problem.", ka: "პრობლემა არაა." } },
+            { code: "6929", category: "innocent", 
+              meaning: { es: "Gracias, adiós", ka: "მადლობა, ნახვამდის" }, 
+              desc: { es: "Despedida rápida.", ka: "სწრაფი დამშვიდობება." } },
+            { code: "781", category: "innocent", 
+              meaning: { es: "Me han traicionado", ka: "მიღალატეს" }, 
+              desc: { es: "Sentimiento de traición.", ka: "ღალატის შეგრძნება." } },
+            { code: "56", category: "innocent", 
+              meaning: { es: "Descansa / Dulces sueños", ka: "დაისვენე / ტკბილი ძილი" }, 
+              desc: { es: "Buenas noches.", ka: "ძილის წინ დამშვიდობება." } },
+            { code: "9143", category: "innocent", 
+              meaning: { es: "¿Todavía me amas?", ka: "ისევ გიყვარვარ?" }, 
+              desc: { es: "Pregunta de relación.", ka: "ურთიერთობის გარკვევა." } },
+            { code: "11", category: "innocent", 
+              meaning: { es: "Eres perfecto/a", ka: "იდეალური ხარ" }, 
+              desc: { es: "Cumplido.", ka: "კომპლიმენტი." } },
+            
+            // --- Initials (Instagram Codes) ---
+            { code: "o22", category: "innocent", meaning: { es: "A", ka: "A" }, desc: { es: "Inicial A", ka: "ინიციალი A" } },
+            { code: "o76", category: "innocent", meaning: { es: "B", ka: "B" }, desc: { es: "Inicial B", ka: "ინიციალი B" } },
+            { code: "o99", category: "innocent", meaning: { es: "C", ka: "C" }, desc: { es: "Inicial C", ka: "ინიციალი C" } },
+            { code: "o12", category: "innocent", meaning: { es: "D / N", ka: "D / N" }, desc: { es: "Inicial D o N", ka: "ინიციალი D ან N" } },
+            { code: "o43", category: "innocent", meaning: { es: "E", ka: "E" }, desc: { es: "Inicial E", ka: "ინიციალი E" } },
+            { code: "o98", category: "innocent", meaning: { es: "F", ka: "F" }, desc: { es: "Inicial F", ka: "ინიციალი F" } },
+            { code: "o24", category: "innocent", meaning: { es: "G", ka: "G" }, desc: { es: "Inicial G", ka: "ინიციალი G" } },
+            { code: "o34", category: "innocent", meaning: { es: "H", ka: "H" }, desc: { es: "Inicial H", ka: "ინიციალი H" } },
+            { code: "o66", category: "innocent", meaning: { es: "I", ka: "I" }, desc: { es: "Inicial I", ka: "ინიციალი I" } },
+            { code: "o45", category: "innocent", meaning: { es: "J", ka: "J" }, desc: { es: "Inicial J", ka: "ინიციალი J" } },
+            { code: "o54", category: "innocent", meaning: { es: "K", ka: "K" }, desc: { es: "Inicial K", ka: "ინიციალი K" } },
+            { code: "o84", category: "innocent", meaning: { es: "L", ka: "L" }, desc: { es: "Inicial L", ka: "ინიციალი L" } },
+            { code: "o33", category: "innocent", meaning: { es: "M", ka: "M" }, desc: { es: "Inicial M", ka: "ინიციალი M" } },
+            { code: "o89", category: "innocent", meaning: { es: "O", ka: "O" }, desc: { es: "Inicial O", ka: "ინიციალი O" } },
+            { code: "o29", category: "innocent", meaning: { es: "P", ka: "P" }, desc: { es: "Inicial P", ka: "ინიციალი P" } },
+            { code: "o38", category: "innocent", meaning: { es: "Q", ka: "Q" }, desc: { es: "Inicial Q", ka: "ინიციალი Q" } },
+            { code: "o56", category: "innocent", meaning: { es: "R", ka: "R" }, desc: { es: "Inicial R", ka: "ინიციალი R" } },
+            { code: "o23", category: "innocent", meaning: { es: "S", ka: "S" }, desc: { es: "Inicial S", ka: "ინიციალი S" } },
+            { code: "o65", category: "innocent", meaning: { es: "T", ka: "T" }, desc: { es: "Inicial T", ka: "ინიციალი T" } },
+            { code: "o41", category: "innocent", meaning: { es: "U", ka: "U" }, desc: { es: "Inicial U", ka: "ინიციალი U" } },
+            { code: "o74", category: "innocent", meaning: { es: "V", ka: "V" }, desc: { es: "Inicial V", ka: "ინიციალი V" } },
+            { code: "o77", category: "innocent", meaning: { es: "W", ka: "W" }, desc: { es: "Inicial W", ka: "ინიციალი W" } },
+            { code: "o39", category: "innocent", meaning: { es: "X", ka: "X" }, desc: { es: "Inicial X", ka: "ინიციალი X" } },
+            { code: "o26", category: "innocent", meaning: { es: "Y", ka: "Y" }, desc: { es: "Inicial Y", ka: "ინიციალი Y" } },
+            { code: "o10", category: "innocent", meaning: { es: "Z", ka: "Z" }, desc: { es: "Inicial Z", ka: "ინიციალი Z" } },
+        ];
+
+        const IconSearch = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-search"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>;
+        const IconBook = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-book-open"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>;
+        const IconShield = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-shield-alert"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>;
+        const IconLock = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-lock-keyhole"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>;
+        const IconExternal = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-external-link"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>;
+
+        function App() {
+            const [lang, setLang] = useState('es'); // 'es' or 'ka'
+            const [searchTerm, setSearchTerm] = useState("");
+            const [view, setView] = useState("search");
+            const [filteredCodes, setFilteredCodes] = useState([]);
+
+            const toggleLang = () => setLang(prev => prev === 'es' ? 'ka' : 'es');
+
+            useEffect(() => {
+                if (searchTerm.trim() === "") {
+                    setFilteredCodes([]);
+                } else {
+                    const results = codesData.filter(item => 
+                        item.code.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                        item.meaning[lang].toLowerCase().includes(searchTerm.toLowerCase())
+                    );
+                    setFilteredCodes(results);
+                }
+            }, [searchTerm, lang]);
+
+            const getCategoryStyle = (category) => {
+                switch(category) {
+                    case 'dangerous': return 'bg-red-50 text-red-700 border-red-200';
+                    case 'warning': return 'bg-orange-50 text-orange-700 border-orange-200';
+                    case 'drugs': return 'bg-purple-50 text-purple-700 border-purple-200';
+                    case 'innocent': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                    default: return 'bg-gray-50 text-gray-700';
+                }
+            };
+
+            const getCategoryLabel = (category) => {
+                switch(category) {
+                    case 'dangerous': return uiText[lang].catDangerous;
+                    case 'warning': return uiText[lang].catWarning;
+                    case 'drugs': return uiText[lang].catDrugs;
+                    case 'innocent': return uiText[lang].catInnocent;
+                    default: category;
+                }
+            };
+
+            return (
+                <div className="min-h-screen pb-10 flex flex-col font-sans">
+                    {/* Header */}
+                    <header className="bg-white shadow-sm sticky top-0 z-50">
+                        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-indigo-700">
+                                <IconShield />
+                                <div className="leading-none">
+                                    <h1 className="text-lg font-bold">{uiText[lang].title}</h1>
+                                    <p className="text-[10px] uppercase tracking-wider text-indigo-400 font-semibold">{uiText[lang].subtitle}</p>
+                                </div>
+                            </div>
+                            <button 
+                                onClick={toggleLang}
+                                className="flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-full transition-colors text-sm font-medium text-gray-700"
+                            >
+                                <span>{lang === 'es' ? '🇪🇸' : '🇬🇪'}</span>
+                                <span>{lang === 'es' ? 'ES' : 'KA'}</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <main className="max-w-lg mx-auto px-4 mt-6 flex-grow w-full">
+                        
+                        {/* Navigation Tabs */}
+                        <div className="flex bg-gray-200 p-1 rounded-xl mb-6">
+                            <button 
+                                onClick={() => setView('search')}
+                                className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${view === 'search' ? 'bg-white shadow-sm text-indigo-700' : 'text-gray-500 hover:text-gray-700'}`}
+                            >
+                                <IconSearch />
+                                {uiText[lang].searchTab}
+                            </button>
+                            <button 
+                                onClick={() => setView('list')}
+                                className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${view === 'list' ? 'bg-white shadow-sm text-indigo-700' : 'text-gray-500 hover:text-gray-700'}`}
+                            >
+                                <IconBook />
+                                {uiText[lang].dictTab}
+                            </button>
+                        </div>
+
+                        {/* SEARCH VIEW */}
+                        {view === 'search' && (
+                            <div className="animate-fade-in space-y-4">
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        placeholder={uiText[lang].searchPlaceholder}
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="w-full p-4 pl-12 rounded-2xl bg-white border-2 border-indigo-50 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none shadow-sm text-lg transition-all"
+                                    />
+                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                                        <IconSearch />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    {searchTerm && filteredCodes.length === 0 && (
+                                        <div className="text-center p-8 bg-white rounded-2xl shadow-sm border border-gray-100">
+                                            <p className="text-gray-800 font-medium">{uiText[lang].notFound}</p>
+                                            <p className="text-sm text-gray-400 mt-1">{uiText[lang].notFoundDesc}</p>
+                                        </div>
+                                    )}
+
+                                    {filteredCodes.map((item, index) => (
+                                        <div key={index} className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:border-indigo-100 transition-colors">
+                                            <div className="flex justify-between items-start mb-3">
+                                                <span className="text-3xl font-bold text-slate-800 tracking-tight">{item.code}</span>
+                                                <span className={`px-2.5 py-1 rounded-md text-[10px] uppercase font-bold tracking-wide border ${getCategoryStyle(item.category)}`}>
+                                                    {getCategoryLabel(item.category)}
+                                                </span>
+                                            </div>
+                                            <h3 className="text-lg font-bold text-gray-800 mb-1 leading-snug">{item.meaning[lang]}</h3>
+                                            <p className="text-gray-500 text-sm leading-relaxed">{item.desc[lang]}</p>
+                                        </div>
+                                    ))}
+
+                                    {!searchTerm && (
+                                        <div className="text-center py-12 opacity-40">
+                                            <p className="text-sm font-medium">{uiText[lang].startTyping}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* LIST VIEW */}
+                        {view === 'list' && (
+                            <div className="space-y-8 pb-8 animate-fade-in">
+                                {['dangerous', 'drugs', 'warning', 'innocent'].map(cat => (
+                                    <div key={cat}>
+                                        <h3 className={`text-xs uppercase tracking-widest font-bold mb-3 pl-1 ${
+                                            cat === 'dangerous' ? 'text-red-600' : 
+                                            cat === 'drugs' ? 'text-purple-600' :
+                                            cat === 'warning' ? 'text-orange-600' : 'text-emerald-600'
+                                        }`}>
+                                            {getCategoryLabel(cat)}
+                                        </h3>
+                                        <div className="grid gap-3">
+                                            {codesData.filter(c => c.category === cat).map((item, idx) => (
+                                                <div key={idx} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 hover:shadow-md transition-shadow">
+                                                    <div className="bg-slate-50 px-3 py-2 rounded-lg min-w-[70px] flex items-center justify-center font-bold text-slate-600 text-sm h-fit">
+                                                        {item.code}
+                                                    </div>
+                                                    <div>
+                                                        <p className="font-bold text-gray-800 text-sm">{item.meaning[lang]}</p>
+                                                        <p className="text-xs text-gray-500 mt-1 leading-relaxed">{item.desc[lang]}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                         {/* External Link Section */}
+                         <div className="mt-8 pt-6 border-t border-gray-200">
+                            <a 
+                                href="https://deskomy.com/ka/link/WbSsVESgxSyx5kk7ksY0rZE21k0DF2TWn8RytIrmjPfN7HZYYZbWydCjAQMRMBZf"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block group relative overflow-hidden bg-gradient-to-r from-indigo-600 to-blue-600 rounded-xl p-0.5 shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5"
+                            >
+                                <div className="bg-white rounded-[10px] p-4 flex items-center justify-between">
+                                    <div className="flex items-center gap-4">
+                                        <div className="bg-indigo-50 p-2.5 rounded-lg text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                                            <IconLock />
+                                        </div>
+                                        <div>
+                                            <h3 className="font-bold text-gray-800 text-sm group-hover:text-indigo-700 transition-colors">{uiText[lang].guideTitle}</h3>
+                                            <p className="text-xs text-gray-500 mt-0.5 max-w-[200px]">{uiText[lang].guideDesc}</p>
+                                        </div>
+                                    </div>
+                                    <div className="text-gray-300 group-hover:text-indigo-600 transition-colors">
+                                        <IconExternal />
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+
+                    </main>
+
+                    <footer className="mt-auto px-6 py-8 border-t border-indigo-50 bg-indigo-50/30">
+                        <p className="text-xs text-center text-indigo-400 font-medium max-w-xs mx-auto leading-relaxed">
+                            {uiText[lang].footer}
+                        </p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
